@@ -4,7 +4,9 @@ A riichi mahjong defence trainer that runs in the browser. It teaches you to
 recognise when a table is dangerous, which tile is safest, and when to fold or
 push.
 
-Every drill is a simulated hand. You read the ponds and calls, answer, and then
+Every drill is a simulated hand shown as a table seen from above, with each
+player's discards in rows of six in front of their seat. You read the ponds and
+calls, answer, and then
 see every tile in your hand rated with its deal-in chance, the average points
 it costs, and the reason (genbutsu, suji, kabe, jihai counts, what each
 opponent is likely holding). The opponents' hidden hands are revealed
@@ -68,6 +70,14 @@ Requirements:
 `dist/` is plain static files (about 1.3 MB) and can be hosted anywhere. It
 must be served over HTTP; opening `index.html` from disk does not work because
 browsers refuse to load WebAssembly modules from `file://`.
+
+## Deploying to GitHub Pages
+
+`.github/workflows/pages.yml` builds the trainer and publishes `dist/` on every
+push to `master` (it can also be run by hand from the Actions tab). One-time
+setup: in the repository's Settings → Pages, set Source to "GitHub Actions".
+The site is then served at `https://<user>.github.io/<repository>/`. All asset
+URLs are relative, so it works from that sub-path without configuration.
 
 ## Project layout
 

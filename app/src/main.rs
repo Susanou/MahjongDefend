@@ -5,7 +5,7 @@ mod store;
 mod tiles;
 
 use leptos::prelude::*;
-use mahjong_defend_engine::board::{Board, MeldKind};
+use mahjong_defend_engine::board::{Board, Discard, Meld, MeldKind};
 use mahjong_defend_engine::danger::TileReport;
 use mahjong_defend_engine::glossary::{segments, GLOSSARY};
 use mahjong_defend_engine::lessons::{lesson, Block, Mode, LESSONS};
@@ -192,88 +192,140 @@ fn grade_class(g: Grade) -> &'static str {
 // ---------------------------------------------------------------------------
 // Table
 
-fn opponent_panel(q: &Question, seat: usize, revealed: bool, gloss: Gloss) -> AnyView {
+/// Side of the table a seat sits on, by its position relative to the hero.
+const SIDES: [&str; 4] = ["bottom", "right", "top", "left"];
+
+/// A pond laid out as on a real table: rows of six, the third row running on.
+fn pond_view(pond: &[Discard], marks: bool) -> AnyView {
+    let (first, rest) = pond.split_at(pond.len().min(6));
+    let (second, third) = rest.split_at(rest.len().min(6));
+    let rows = [first, second, third]
+        .into_iter()
+        .map(|row| {
+            let tiles = row
+                .iter()
+                .map(|d| {
+                    let mut class = String::from("pond-tile");
+                    if marks && d.tsumogiri {
+                        class.push_str(" tsumogiri");
+                    }
+                    if marks && d.riichi {
+                        class.push_str(" sideways");
+                    }
+                    if d.called_by.is_some() {
+                        class.push_str(" called");
+                    }
+                    tile(d.tile, &class)
+                })
+                .collect_view();
+            view! { <div class="pond-row">{tiles}</div> }
+        })
+        .collect_view();
+    view! { <div class="pond">{rows}</div> }.into_any()
+}
+
+/// A called set, with the claimed tile turned sideways on the side it came from.
+fn meld_view(m: &Meld, seat: usize) -> AnyView {
+    let mut rest: Vec<Tile> = m.tiles.to_vec();
+    if let Some(i) = rest.iter().position(|&t| t == m.called) {
+        rest.remove(i);
+    }
+    let at = match (m.from + 4 - seat) % 4 {
+        3 => 0,
+        2 => 1,
+        _ => 2,
+    };
+    let mut tiles: Vec<AnyView> = rest.iter().map(|&t| tile(t, "")).collect();
+    tiles.insert(at.min(tiles.len()), tile(m.called, "sideways"));
+    let kind = match m.kind {
+        MeldKind::Pon => "pon",
+        MeldKind::Chi => "chi",
+    };
+    view! { <span class="meld" title=kind>{tiles}</span> }.into_any()
+}
+
+/// One player's side of the table: name plate, riichi stick, pond, and along
+/// the table edge the hand (face down until the reveal) and called sets.
+fn seat_view(q: &Question, seat: usize, revealed: bool) -> AnyView {
     let b = &q.board;
     let p = &b.players[seat];
+    let is_hero = seat == b.hero;
     let target = matches!(q.detail, Detail::Tenpai { seat: s, .. } if s == seat);
-    let name = b.seat_name(seat);
-    let wind = WIND_NAMES[seat];
-    let pond = p
-        .pond
-        .iter()
-        .map(|d| {
-            let mut class = String::from("pond-tile");
-            if d.tsumogiri {
-                class.push_str(" tsumogiri");
-            }
-            if d.riichi {
-                class.push_str(" riichi-tile");
-            }
-            if d.called_by.is_some() {
-                class.push_str(" called");
-            }
-            tile(d.tile, &class)
-        })
-        .collect_view();
-    let melds = p
-        .melds
-        .iter()
-        .map(|m| {
-            let kind = match m.kind {
-                MeldKind::Pon => "pon",
-                MeldKind::Chi => "chi",
-            };
-            view! {
-                <span class="meld">
-                    <span class="meld-kind">{gtext(kind, Gloss::default())}</span>
-                    {tile_row(&m.tiles, "small")}
-                </span>
-            }
-        })
-        .collect_view();
-    let reveal = revealed.then(|| {
-        let mut hand = p.hand.clone();
-        hand.sort();
-        let waits = b.true_waits(seat);
-        let status = if waits.is_empty() {
-            let s = b.true_shanten(seat);
-            view! { <span class="reveal-status">{gtext(&format!("{s}-shanten"), gloss)}</span> }
-                .into_any()
-        } else {
-            view! {
-                <span class="reveal-status waiting">
-                    {gtext("tenpai, waiting on", gloss)} {tile_row(&waits, "small")}
-                </span>
-            }
-            .into_any()
-        };
-        view! {
-            <div class="reveal">
-                <div class="reveal-hand">{tile_row(&hand, "small")}</div>
-                {status}
-            </div>
-        }
-    });
     let class = format!(
-        "opponent{}{}",
+        "seat seat-{}{}{}",
+        SIDES[(seat + 4 - b.hero) % 4],
         if p.in_riichi() { " in-riichi" } else { "" },
         if target { " target" } else { "" }
     );
+    let hand = (!is_hero).then(|| {
+        let tiles = if revealed {
+            let mut hand = p.hand.clone();
+            hand.sort();
+            tile_row(&hand, "")
+        } else {
+            p.hand
+                .iter()
+                .map(|_| view! { <span class="tile back"></span> })
+                .collect_view()
+                .into_any()
+        };
+        view! { <span class="edge-hand">{tiles}</span> }
+    });
+    let melds = p.melds.iter().map(|m| meld_view(m, seat)).collect_view();
     view! {
-        <section class=class>
-            <header>
-                <span class="opp-name">{gtext(&name, gloss)}</span>
-                <span class="opp-wind">{gtext(wind, gloss)}</span>
-                {b.is_dealer(seat).then(|| view! { <span class="badge oya">{gtext("oya", gloss)}</span> })}
-                {p.in_riichi().then(|| view! { <span class="badge riichi">"riichi"</span> })}
-                <span class="opp-score">{p.score.to_string()}</span>
-            </header>
-            <div class="pond">{pond}</div>
-            <div class="melds">{melds}</div>
-            {reveal}
-        </section>
+        <div class=class>
+            <div class="plate">
+                <div class="plate-text">
+                    <span class="opp-name">
+                        {gtext(&b.seat_name(seat), Gloss::default())}
+                        {b.is_dealer(seat).then(|| view! { <span class="badge oya">"oya"</span> })}
+                        {p.in_riichi().then(|| view! { <span class="badge riichi">"riichi"</span> })}
+                    </span>
+                    <span class="opp-meta">
+                        <span class="opp-wind">{WIND_NAMES[seat]}</span>
+                        <span class="opp-score">{p.score.to_string()}</span>
+                    </span>
+                </div>
+            </div>
+            {p.in_riichi().then(|| view! { <span class="stick" title="riichi stick"></span> })}
+            {pond_view(&p.pond, !is_hero)}
+            <div class="edge">{hand}{melds}</div>
+        </div>
     }
     .into_any()
+}
+
+/// The opponents' hidden hands, listed upright once the drill is answered.
+fn reveal_view(q: &Question, order: &[usize], gloss: Gloss) -> AnyView {
+    let b = &q.board;
+    let rows = order
+        .iter()
+        .map(|&seat| {
+            let mut hand = b.players[seat].hand.clone();
+            hand.sort();
+            let waits = b.true_waits(seat);
+            let status = if waits.is_empty() {
+                let s = b.true_shanten(seat);
+                view! { <span class="reveal-status">{gtext(&format!("{s}-shanten"), gloss)}</span> }
+                    .into_any()
+            } else {
+                view! {
+                    <span class="reveal-status waiting">
+                        {gtext("tenpai, waiting on", gloss)} {tile_row(&waits, "small")}
+                    </span>
+                }
+                .into_any()
+            };
+            view! {
+                <div class="reveal">
+                    <span class="opp-name">{gtext(&b.seat_name(seat), gloss)}</span>
+                    <div class="reveal-hand">{tile_row(&hand, "small")}</div>
+                    {status}
+                </div>
+            }
+        })
+        .collect_view();
+    view! { <div class="reveals">{rows}</div> }.into_any()
 }
 
 fn hand_view(ctx: Ctx, q: &Question, result: &Option<(Answer, Arc<Feedback>)>) -> AnyView {
@@ -356,18 +408,6 @@ fn board_view(ctx: Ctx, q: &Question, result: &Option<(Answer, Arc<Feedback>)>, 
     let revealed = result.is_some();
     let hero = b.hero;
     let order = [(hero + 3) % 4, (hero + 2) % 4, (hero + 1) % 4];
-    let hero_pond = b
-        .hero_player()
-        .pond
-        .iter()
-        .map(|d| {
-            let mut class = String::from("pond-tile");
-            if d.called_by.is_some() {
-                class.push_str(" called");
-            }
-            tile(d.tile, &class)
-        })
-        .collect_view();
     let info = format!(
         "{} · turn {} · {} tiles left · you are {}{}",
         b.round_label(),
@@ -385,18 +425,21 @@ fn board_view(ctx: Ctx, q: &Question, result: &Option<(Answer, Arc<Feedback>)>, 
                     <span class="arrow">"→"</span> {tile(b.dora(), "small dora-tile")}
                 </span>
             </div>
-            <div class="opponents">
-                {order.iter().map(|&s| opponent_panel(q, s, revealed, gloss)).collect_view()}
+            <div class="board">
+                <div class="centre">
+                    <span class="centre-round">{b.round_label()}</span>
+                    <span class="centre-dora">{tile(b.dora_indicator, "")}</span>
+                    <span class="centre-wall">{format!("{} left", b.wall_left())}</span>
+                </div>
+                {(0..4).map(|i| seat_view(q, (hero + i) % 4, revealed)).collect_view()}
             </div>
             <div class="hero">
-                <div class="hero-pond">
-                    <span class="label">"Your discards"</span>
-                    <div class="pond wide">{hero_pond}</div>
-                </div>
+                <span class="label">"Your hand"</span>
                 <div class="hand">{hand_view(ctx, q, result)}</div>
             </div>
+            {revealed.then(|| reveal_view(q, &order, gloss))}
             <div class="legend">
-                {gtext("Sideways tile: riichi declaration. Dimmed: tsumogiri. Dashed: called by another player.", gloss)}
+                {gtext("Sideways tile in a pond: riichi declaration. Dimmed: tsumogiri. Dashed: called by another player. Sideways tile in a called set: the tile that was claimed.", gloss)}
             </div>
         </div>
     }
