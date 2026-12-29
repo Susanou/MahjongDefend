@@ -168,10 +168,11 @@ main { max-width: 1120px; margin: 0 auto; padding: 1.4rem 16px 2rem; }
   width: var(--c); height: var(--c); border-radius: calc(var(--u) * .35);
   background: var(--felt-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .12);
-  font-size: max(9px, calc(var(--u) * .36)); line-height: 1.15; --w: calc(var(--u) * .8);
+  font-size: max(8.5px, calc(var(--u) * .36)); line-height: 1.2; --w: calc(var(--u) * .8);
 }
-.centre-round { font-weight: 700; }
-.centre-wall { color: var(--felt-muted); font-variant-numeric: tabular-nums; }
+.centre-round { font-family: var(--kanji); font-weight: 700; font-size: 1.3em; }
+.centre-body { display: flex; align-items: center; gap: calc(var(--u) * .22); }
+.centre-lines { display: grid; font-family: var(--kanji); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .centre-dora svg { outline: 2px solid #f0c24a; outline-offset: 1px; border-radius: 3px; }
 .seat { position: absolute; inset: 0; pointer-events: none; }
 .seat > * { position: absolute; pointer-events: auto; }
@@ -219,7 +220,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 1.4rem 16px 2rem; }
 .pond-tile.tsumogiri svg { filter: brightness(.74) drop-shadow(0 1.5px 0 rgba(0, 0, 0, .28)); }
 .pond-tile.called svg { opacity: .4; outline: 1.5px dashed var(--felt-ink); outline-offset: -1px; border-radius: 4px; }
 .opp-name { font-weight: 700; }
-.opp-wind { color: var(--felt-muted); }
+.opp-wind { font-family: var(--kanji); font-weight: 700; color: var(--felt-ink); }
 .opp-score { color: var(--felt-muted); font-variant-numeric: tabular-nums; }
 .badge { font-size: .72rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: .12em .5em; border-radius: 99px; white-space: nowrap; }
 .badge.oya { background: #f0c24a; color: #3a2c00; }

@@ -192,6 +192,32 @@ fn grade_class(g: Grade) -> &'static str {
 // ---------------------------------------------------------------------------
 // Table
 
+/// Winds and round numbers as written on a table; the centre block always
+/// uses these, whatever the annotation toggles say.
+const WIND_KANJI: [&str; 4] = ["東", "南", "西", "北"];
+
+/// A number below 100 in kanji numerals, e.g. 62 → 六十二.
+fn num_kanji(n: usize) -> String {
+    const DIGITS: [&str; 10] = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    let (tens, ones) = (n / 10 % 10, n % 10);
+    let mut s = String::new();
+    if tens > 1 {
+        s.push_str(DIGITS[tens]);
+    }
+    if tens > 0 {
+        s.push('十');
+    }
+    if ones > 0 || tens == 0 {
+        s.push_str(DIGITS[ones]);
+    }
+    s
+}
+
+/// The round in kanji, e.g. 南三局.
+fn round_kanji(b: &Board) -> String {
+    format!("{}{}局", WIND_KANJI[b.round_wind as usize % 4], num_kanji(b.round_num as usize))
+}
+
 /// Side of the table a seat sits on, by its position relative to the hero.
 const SIDES: [&str; 4] = ["bottom", "right", "top", "left"];
 
@@ -282,7 +308,7 @@ fn seat_view(q: &Question, seat: usize, revealed: bool) -> AnyView {
                         {p.in_riichi().then(|| view! { <span class="badge riichi">"riichi"</span> })}
                     </span>
                     <span class="opp-meta">
-                        <span class="opp-wind">{WIND_NAMES[seat]}</span>
+                        <span class="opp-wind" lang="ja" title=WIND_NAMES[seat]>{WIND_KANJI[seat]}</span>
                         <span class="opp-score">{p.score.to_string()}</span>
                     </span>
                 </div>
@@ -426,10 +452,19 @@ fn board_view(ctx: Ctx, q: &Question, result: &Option<(Answer, Arc<Feedback>)>, 
                 </span>
             </div>
             <div class="board">
-                <div class="centre">
-                    <span class="centre-round">{b.round_label()}</span>
-                    <span class="centre-dora">{tile(b.dora_indicator, "")}</span>
-                    <span class="centre-wall">{format!("{} left", b.wall_left())}</span>
+                <div class="centre" lang="ja" title=info.clone()>
+                    <span class="centre-round">{round_kanji(b)}</span>
+                    <div class="centre-body">
+                        <span class="centre-dora" title="dora indicator">{tile(b.dora_indicator, "")}</span>
+                        <div class="centre-lines">
+                            <span>{format!("{}巡目", num_kanji(b.turn()))}</span>
+                            <span>{format!("残{}枚", b.wall_left())}</span>
+                            <span>
+                                {format!("自風{}", WIND_KANJI[hero])}
+                                {b.is_dealer(hero).then_some("・親")}
+                            </span>
+                        </div>
+                    </div>
                 </div>
                 {(0..4).map(|i| seat_view(q, (hero + i) % 4, revealed)).collect_view()}
             </div>

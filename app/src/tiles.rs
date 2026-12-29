@@ -90,7 +90,17 @@ fn pin(n: u8) -> String {
 
 fn sou(n: u8) -> String {
     let mut s = String::new();
-    let mut k = |x: f64, y: f64, h: f64, col: &str| s.push_str(&stick(x, y, h, col));
+    fn k_slant(s: &mut String, x: f64, y: f64, angle: i32) {
+        s.push_str(&format!(
+            r#"<g transform="rotate({angle} {x} {y})">{}</g>"#,
+            stick(x, y, 24.0, GREEN)
+        ));
+    }
+    macro_rules! k {
+        ($x:expr, $y:expr, $h:expr, $col:expr) => {
+            s.push_str(&stick($x, $y, $h, $col))
+        };
+    }
     match n {
         1 => {
             // A stylised bird: body, head and tail.
@@ -99,50 +109,54 @@ fn sou(n: u8) -> String {
             ));
         }
         2 => {
-            k(30.0, 25.0, 24.0, GREEN);
-            k(30.0, 59.0, 24.0, GREEN);
+            k!(30.0, 25.0, 24.0, GREEN);
+            k!(30.0, 59.0, 24.0, GREEN);
         }
         3 => {
-            k(30.0, 25.0, 24.0, GREEN);
-            k(19.0, 59.0, 24.0, GREEN);
-            k(41.0, 59.0, 24.0, GREEN);
+            k!(30.0, 25.0, 24.0, GREEN);
+            k!(19.0, 59.0, 24.0, GREEN);
+            k!(41.0, 59.0, 24.0, GREEN);
         }
         4 => {
             for x in [19.0, 41.0] {
-                k(x, 25.0, 24.0, GREEN);
-                k(x, 59.0, 24.0, GREEN);
+                k!(x, 25.0, 24.0, GREEN);
+                k!(x, 59.0, 24.0, GREEN);
             }
         }
         5 => {
             for x in [14.0, 46.0] {
-                k(x, 25.0, 24.0, GREEN);
-                k(x, 59.0, 24.0, GREEN);
+                k!(x, 25.0, 24.0, GREEN);
+                k!(x, 59.0, 24.0, GREEN);
             }
-            k(30.0, 42.0, 24.0, RED);
+            k!(30.0, 42.0, 24.0, RED);
         }
         6 => {
             for x in [14.0, 30.0, 46.0] {
-                k(x, 25.0, 24.0, GREEN);
-                k(x, 59.0, 24.0, GREEN);
+                k!(x, 25.0, 24.0, GREEN);
+                k!(x, 59.0, 24.0, GREEN);
             }
         }
         7 => {
-            k(30.0, 17.0, 18.0, RED);
+            k!(30.0, 17.0, 18.0, RED);
             for x in [14.0, 30.0, 46.0] {
-                k(x, 41.0, 18.0, GREEN);
-                k(x, 64.0, 18.0, GREEN);
+                k!(x, 41.0, 18.0, GREEN);
+                k!(x, 64.0, 18.0, GREEN);
             }
         }
         8 => {
-            for x in [11.0, 24.0, 36.0, 49.0] {
-                k(x, 25.0, 24.0, GREEN);
-                k(x, 59.0, 24.0, GREEN);
+            // Upright sticks on the outside, slanted ones inside: an M over a W.
+            for x in [10.0, 50.0] {
+                k!(x, 25.0, 24.0, GREEN);
+                k!(x, 59.0, 24.0, GREEN);
+            }
+            for (x, y, angle) in [(23.5, 25.0, -24), (36.5, 25.0, 24), (23.5, 59.0, 24), (36.5, 59.0, -24)] {
+                k_slant(&mut s, x, y, angle);
             }
         }
         _ => {
             for (x, col) in [(14.0, GREEN), (30.0, RED), (46.0, GREEN)] {
                 for y in [18.0, 42.0, 66.0] {
-                    k(x, y, 18.0, col);
+                    k!(x, y, 18.0, col);
                 }
             }
         }
